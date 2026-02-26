@@ -1,0 +1,99 @@
+name: Android Plugin Build
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'android-plugin/**'
+      - 'ndk/**'
+      - '.github/workflows/android-plugin.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android-plugin/**'
+      - 'ndk/**'
+
+jobs:
+  build-apk:
+    name: Build APK (${{ matrix.build_type }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        build_type: [debug, release]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Install NDK and CMake
+        uses: android-actions/setup-android@v3
+
+      - name: Install required SDK components
+        run: |
+          echo "y" | sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android-plugin/**/*.gradle.kts', 'android-plugin/**/libs.versions.toml') }}
+          restore-keys: gradle-
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x android-plugin/gradlew
+        if: hashFiles('android-plugin/gradlew') != ''
+
+      - name: Build debug APK
+        if: matrix.build_type == 'debug'
+        working-directory: android-plugin
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Build release APK
+        if: matrix.build_type == 'release'
+        working-directory: android-plugin
+        run: ./gradlew assembleRelease --stacktrace
+        env:
+          KEYSTORE_FILE:         ${{ secrets.KEYSTORE_FILE }}
+          KEYSTORE_PASSWORD:     ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS:             ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD:          ${{ secrets.KEY_PASSWORD }}
+
+      - name: Upload debug APK
+        if: matrix.build_type == 'debug'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismgl-plugin-debug
+          path: android-plugin/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
+      - name: Upload release APK
+        if: matrix.build_type == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismgl-plugin-release
+          path: android-plugin/app/build/outputs/apk/release/*.apk
+          retention-days: 90
+
+  lint:
+    name: Kotlin Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Install SDK components
+        uses: android-actions/setup-android@v3
+      - name: Run lint
+        working-directory: android-plugin
+        run: ./gradlew lint --stacktrace
+        if: hashFiles('android-plugin/gradlew') != ''
