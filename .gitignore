@@ -1,0 +1,44 @@
+# Build outputs
+build/
+dist/
+*.so
+*.a
+*.o
+*.d
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.cmake
+!ndk/CMakeLists.txt
+
+# Android / Gradle
+.gradle/
+local.properties
+*.keystore
+*.jks
+android-plugin/.idea/
+android-plugin/app/build/
+android-plugin/buildSrc/build/
+android-plugin/buildSrc/.gradle/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+
+# macOS
+.DS_Store
+
+# NDK intermediates
+obj/
+libs/
+jni/*.o
+
+# Shader cache (runtime)
+*.bin
+!ndk/shaders/
